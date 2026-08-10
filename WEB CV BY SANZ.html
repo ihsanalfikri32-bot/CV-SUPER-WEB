@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VCF Converter Pro - Protected</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = { darkMode: 'class' }
+    </script>
+    <!-- Library Eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
+        .bg-pattern { background-image: radial-gradient(rgba(156, 163, 175, 0.4) 1px, transparent 1px); background-size: 20px 20px; }
+        .dark .bg-pattern { background-image: radial-gradient(rgba(75, 85, 99, 0.4) 1px, transparent 1px); }
+        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+        .dark .glass-card { background: rgba(31, 41, 55, 0.95); }
+        textarea::-webkit-scrollbar, .overflow-y-auto::-webkit-scrollbar { width: 8px; }
+        textarea::-webkit-scrollbar-track, .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
+        textarea::-webkit-scrollbar-thumb, .overflow-y-auto::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark textarea::-webkit-scrollbar-thumb, .dark .overflow-y-auto::-webkit-scrollbar-thumb { background: #4b5563; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+        .shake-animation { animation: shake 0.4s ease-in-out; }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 bg-pattern text-gray-800 dark:bg-gray-900 dark:text-gray-200">
+
+    <!-- Toggle Dark Mode -->
+    <button id="darkModeToggle" class="fixed top-4 right-4 p-2 rounded-full bg-black/10 hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20 transition z-50">
+        <svg id="iconSun" class="w-5 h-5 hidden dark:block text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        <svg id="iconMoon" class="w-5 h-5 block dark:hidden text-gray-800" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+    </button>
+
+    <!-- LOCK SCREEN -->
+    <div id="lockScreen" class="min-h-screen flex flex-col items-center justify-center p-4 relative z-40">
+        <div class="glass-card w-full max-w-sm rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 text-center p-8">
+            <div class="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-400 rounded-full flex items-center justify-center mx-auto mb-4">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+            </div>
+            <h2 class="text-2xl font-bold mb-2">Akses Terkunci</h2>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Masukkan 4 digit PIN.</p>
+            
+            <form id="pinForm" class="space-y-4">
+                <input type="password" id="pinInput" maxlength="4" inputmode="numeric" class="w-full text-center text-2xl tracking-widest px-4 py-3 bg-white dark:bg-gray-800 border-2 border-gray-300 dark:border-gray-600 rounded-lg focus:ring-0 focus:border-indigo-500 outline-none transition" placeholder="••••" required autocomplete="off">
+                <p id="pinError" class="text-red-500 text-sm hidden font-medium">PIN salah!</p>
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 rounded-lg shadow transition">Buka Akses</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MAIN APP -->
+    <div id="mainApp" class="min-h-screen hidden flex-col items-center justify-center p-4 py-10 relative z-30">
+        <div class="glass-card w-full max-w-3xl rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div class="bg-gradient-to-r from-indigo-600 to-blue-600 p-6 text-white text-center">
+                <h1 class="text-2xl font-bold tracking-wide">VCF Converter Pro</h1>
+            </div>
+
+            <div class="p-6 md:p-8">
+                <form id="converterForm" class="space-y-5">
+                    
+                    <!-- Tabs -->
+                    <div>
+                        <div class="flex space-x-2 bg-gray-200 dark:bg-gray-800 p-1 rounded-lg mb-4">
+                            <button type="button" id="tabUploadBtn" class="flex-1 py-2 text-sm font-medium rounded-md bg-white shadow text-indigo-600 dark:bg-gray-700 dark:text-indigo-300 transition-all">Upload File</button>
+                            <button type="button" id="tabManualBtn" class="flex-1 py-2 text-sm font-medium rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 transition-all">Input Manual</button>
+                        </div>
+                    </div>
+
+                    <!-- Upload Area -->
+                    <div id="uploadArea" class="block">
+                        <label for="fileInput" class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-indigo-300 dark:border-gray-600 rounded-lg cursor-pointer bg-indigo-50 dark:bg-gray-800 hover:bg-indigo-100 dark:hover:bg-gray-700 transition">
+                            <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                                <svg class="w-8 h-8 mb-3 text-indigo-500 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                                <p class="mb-1 text-sm text-gray-600 dark:text-gray-300"><span class="font-semibold" id="fileNameText">Klik untuk upload file</span></p>
+                            </div>
+                            <input id="fileInput" type="file" accept=".txt, .xlsx" class="hidden" />
+                        </label>
+                    </div>
+
+                    <!-- Manual Area -->
+                    <div id="manualArea" class="hidden">
+                        <textarea id="manualInput" rows="5" class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none transition resize-y dark:text-white" placeholder="Paste nomor di sini..."></textarea>
+                    </div>
+
+                    <!-- Deteksi Nomor (Fitur Baru) -->
+                    <div id="detectedCountBox" class="hidden bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 rounded-lg p-3 text-center">
+                        <p class="text-sm font-bold text-green-700 dark:text-green-400 flex items-center justify-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                            <span id="detectedCountText">Total Terdeteksi: 0 Nomor</span>
+                        </p>
+                    </div>
+
+                    <!-- Settings -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5 bg-gray-50 dark:bg-gray-800 p-5 rounded-lg border border-gray-200 dark:border-gray-700">
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Nama Kontak Dasar</label>
+                            <input type="text" id="contactName" placeholder="Cth: Pembeli" class="w-full px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg outline-none dark:text-white" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Mulai Urutan Angka</label>
+                            <input type="number" id="startSequence" value="1" min="1" class="w-full px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg outline-none dark:text-white" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Jumlah Split File</label>
+                            <input type="number" id="splitCount" value="500" min="1" class="w-full px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg outline-none dark:text-white" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium mb-1">Nama File Output</label>
+                            <input type="text" id="outputFileName" value="Ekspor_Kontak" class="w-full px-4 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg outline-none dark:text-white" required>
+                        </div>
+                        
+                        <!-- Auto Format -->
+                        <div class="md:col-span-2 border-t border-gray-200 dark:border-gray-600 pt-3 mt-1">
+                            <label class="flex items-center space-x-3 cursor-pointer">
+                                <input type="checkbox" id="usePrefix" class="w-5 h-5 text-indigo-600 rounded" checked>
+                                <span class="text-sm font-medium">Auto Format Nomor (Ubah '0' jadi Prefix)</span>
+                            </label>
+                            <div class="mt-2 flex items-center space-x-2">
+                                <span class="text-sm text-gray-500">Kode Negara:</span>
+                                <input type="text" id="countryCode" value="+62" class="w-20 px-3 py-1 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded text-center outline-none dark:text-white font-semibold">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preview Area -->
+                    <div id="previewArea" class="hidden">
+                        <h3 class="text-sm font-bold text-gray-700 dark:text-gray-300 mb-2">Pratinjau 5 Data Pertama</h3>
+                        <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                            <table class="min-w-full text-sm text-left">
+                                <thead class="bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-medium">
+                                    <tr>
+                                        <th class="px-4 py-2 w-16">No</th>
+                                        <th class="px-4 py-2">Data Asli</th>
+                                        <th class="px-4 py-2 text-indigo-600">Format Disimpan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="previewTableBody" class="bg-white dark:bg-gray-800 divide-y divide-gray-100 dark:divide-gray-700"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Buttons -->
+                    <div class="flex gap-3">
+                        <button type="button" id="resetBtn" class="bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 text-gray-800 dark:text-gray-200 font-semibold py-3 px-4 rounded-lg transition w-14 shadow flex items-center justify-center">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </button>
+                        <button type="button" id="convertBtn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-4 rounded-lg shadow-lg transition flex justify-center items-center gap-2">
+                            <span>Mulai Konversi</span>
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Status -->
+                <div id="statusBox" class="mt-4 p-4 rounded-lg hidden text-sm font-medium text-center"></div>
+
+                <!-- Download Center -->
+                <div id="downloadCenter" class="mt-6 hidden border-t border-gray-200 dark:border-gray-700 pt-6">
+                    <h3 class="text-lg font-bold text-gray-800 dark:text-gray-100 mb-4">Konversi Selesai!</h3>
+                    
+                    <!-- Download & Share ZIP Buttons -->
+                    <div class="flex gap-2 mb-4">
+                        <button id="downloadZipBtn" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-semibold py-3 px-4 rounded-lg shadow transition flex justify-center items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Download ZIP
+                        </button>
+                        
+                        <!-- Tombol Share Document -->
+                        <button id="shareZipBtn" class="bg-indigo-500 hover:bg-indigo-600 text-white font-semibold py-3 px-4 rounded-lg shadow transition flex justify-center items-center gap-2" title="Bagikan ke Aplikasi Lain">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg>
+                            Share
+                        </button>
+                    </div>
+                    
+                    <div class="text-center text-gray-500 text-xs mb-3 font-semibold">ATAU UNDUH SATU PER SATU</div>
+                    <div id="fileList" class="space-y-3 max-h-52 overflow-y-auto pr-2"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Security PIN Logic ---
+        const SECRET_PIN = "4457";
+        document.getElementById('pinForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const pinInput = document.getElementById('pinInput');
+            if (pinInput.value === SECRET_PIN) {
+                document.getElementById('lockScreen').classList.add('hidden');
+                document.getElementById('mainApp').classList.remove('hidden');
+                document.getElementById('mainApp').classList.add('flex');
+            } else {
+                document.getElementById('pinError').classList.remove('hidden');
+                pinInput.value = '';
+                pinInput.classList.add('shake-animation', 'border-red-500');
+                setTimeout(() => pinInput.classList.remove('shake-animation'), 400);
+            }
+        });
+        document.getElementById('pinInput').addEventListener('input', (e) => {
+            document.getElementById('pinError').classList.add('hidden');
+            e.target.classList.remove('border-red-500');
+        });
+
+        // --- Dark Mode ---
+        const htmlEl = document.documentElement;
+        if (localStorage.getItem('theme') === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) htmlEl.classList.add('dark');
+        document.getElementById('darkModeToggle').addEventListener('click', () => {
+            htmlEl.classList.toggle('dark');
+            localStorage.setItem('theme', htmlEl.classList.contains('dark') ? 'dark' : 'light');
+        });
+
+        // --- Tabs ---
+        let inputMode = 'upload';
+        const tabBtns = { upload: document.getElementById('tabUploadBtn'), manual: document.getElementById('tabManualBtn') };
+        const areas = { upload: document.getElementById('uploadArea'), manual: document.getElementById('manualArea') };
+        
+        function switchTab(mode) {
+            inputMode = mode;
+            areas[mode].classList.remove('hidden');
+            areas[mode === 'upload' ? 'manual' : 'upload'].classList.add('hidden');
+            tabBtns[mode].className = "flex-1 py-2 text-sm font-medium rounded-md bg-white dark:bg-gray-700 shadow text-indigo-600 dark:text-indigo-300 transition-all";
+            tabBtns[mode === 'upload' ? 'manual' : 'upload'].className = "flex-1 py-2 text-sm font-medium rounded-md text-gray-500 hover:text-gray-700 dark:text-gray-400 transition-all";
+            triggerPreview();
+        }
+        tabBtns.upload.addEventListener('click', () => switchTab('upload'));
+        tabBtns.manual.addEventListener('click', () => switchTab('manual'));
+
+        // --- Fitur Deteksi File, Preview & Count ---
+        async function getNumbersArray() {
+            let numbers = [];
+            if (inputMode === 'manual') {
+                numbers = document.getElementById('manualInput').value.split(/\r?\n/).map(n => n.trim()).filter(n => n !== '');
+            } else {
+                const fileInput = document.getElementById('fileInput');
+                if (!fileInput.files.length) return [];
+                const file = fileInput.files[0];
+                const ext = file.name.split('.').pop().toLowerCase();
+                if (ext === 'txt') {
+                    numbers = (await file.text()).split(/\r?\n/).map(n => n.trim()).filter(n => n !== '');
+                } else if (ext === 'xlsx') {
+                    const data = await file.arrayBuffer();
+                    const sheet = XLSX.read(data).Sheets[XLSX.read(data).SheetNames[0]];
+                    numbers = XLSX.utils.sheet_to_json(sheet, {header: 1}).map(r => r[0]).filter(n => n != null && String(n).trim() !== '');
+                }
+            }
+            return numbers;
+        }
+
+        function formatPhoneNumber(phone) {
+            let cleaned = String(phone).replace(/[^\d+]/g, '');
+            if (!cleaned) return '';
+            const usePrefix = document.getElementById('usePrefix').checked;
+            const prefix = document.getElementById('countryCode').value.trim();
+            if (usePrefix && prefix) {
+                if (cleaned.startsWith('0')) cleaned = prefix + cleaned.substring(1);
+                else if (cleaned.startsWith('8') && prefix === '+62') cleaned = prefix + cleaned;
+            }
+            return cleaned;
+        }
+
+        async function triggerPreview() {
+            const numbers = await getNumbersArray();
+            const countBox = document.getElementById('detectedCountBox');
+            const previewArea = document.getElementById('previewArea');
+            const tbody = document.getElementById('previewTableBody');
+            
+            // Auto-Count Feature
+            if (numbers.length > 0) {
+                document.getElementById('detectedCountText').textContent = `Total Terdeteksi: ${numbers.length.toLocaleString('id-ID')} Nomor`;
+                countBox.classList.remove('hidden');
+                previewArea.classList.remove('hidden');
+            } else {
+                countBox.classList.add('hidden');
+                previewArea.classList.add('hidden');
+                return;
+            }
+
+            // Preview Table Feature
+            tbody.innerHTML = '';
+            let validFound = 0;
+            for (let i = 0; i < numbers.length && validFound < 5; i++) {
+                let orig = String(numbers[i]).trim();
+                let fmt = formatPhoneNumber(orig);
+                if(orig && fmt) {
+                    tbody.innerHTML += `<tr><td class="px-4 py-2 font-medium">${validFound + 1}</td><td class="px-4 py-2 text-red-500">${orig}</td><td class="px-4 py-2 font-bold text-green-600">${fmt}</td></tr>`;
+                    validFound++;
+                }
+            }
+        }
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            document.getElementById('fileNameText').textContent = e.target.files[0]?.name || "Klik untuk upload file";
+            triggerPreview();
+        });
+        document.getElementById('manualInput').addEventListener('input', () => {
+            clearTimeout(window.previewTimeout);
+            window.previewTimeout = setTimeout(triggerPreview, 800);
+        });
+        document.getElementById('usePrefix').addEventListener('change', triggerPreview);
+        document.getElementById('countryCode').addEventListener('input', triggerPreview);
+
+        // --- Main Convert ---
+        let generatedFiles = []; 
+        let outputZipName = "";
+
+        document.getElementById('convertBtn').addEventListener('click', async () => {
+            const baseName = document.getElementById('contactName').value.trim();
+            let currentSeq = parseInt(document.getElementById('startSequence').value);
+            const splitCount = parseInt(document.getElementById('splitCount').value);
+            outputZipName = document.getElementById('outputFileName').value.trim();
+
+            document.getElementById('downloadCenter').classList.add('hidden');
+            generatedFiles = [];
+
+            if (!baseName || isNaN(currentSeq) || isNaN(splitCount) || !outputZipName) return showStatus('Mohon lengkapi semua form!', 'error');
+
+            showStatus('Memproses data...', 'loading');
+            try {
+                const numbers = await getNumbersArray();
+                if(numbers.length === 0) return showStatus('Data kosong!', 'error');
+                
+                let currentVcf = "", fileIndex = 1, countInFile = 0, totalValid = 0;
+                
+                for (let i = 0; i < numbers.length; i++) {
+                    let fmt = formatPhoneNumber(numbers[i]);
+                    if(!fmt) continue;
+                    totalValid++;
+                    currentVcf += `BEGIN:VCARD\nVERSION:3.0\nFN:${baseName} ${currentSeq}\nTEL;TYPE=CELL:${fmt}\nEND:VCARD\n`;
+                    currentSeq++; countInFile++;
+
+                    if (countInFile === splitCount || i === numbers.length - 1) {
+                        if (currentVcf) generatedFiles.push({ name: `${outputZipName}_Part${fileIndex}.vcf`, content: currentVcf, total: countInFile });
+                        currentVcf = ""; fileIndex++; countInFile = 0;
+                    }
+                }
+                if (generatedFiles.length === 0) return showStatus('Gagal membuat VCF.', 'error');
+                showStatus(`Berhasil konversi ${totalValid} kontak.`, 'success');
+                renderDownloadCenter();
+            } catch (err) { showStatus('Terjadi kesalahan!', 'error'); }
+        });
+
+        // --- Download & Share ---
+        async function buildZipBlob() {
+            let zip = new JSZip();
+            generatedFiles.forEach(f => zip.file(f.name, f.content));
+            return await zip.generateAsync({type:"blob"});
+        }
+
+        function renderDownloadCenter() {
+            const fileList = document.getElementById('fileList');
+            fileList.innerHTML = ''; 
+            generatedFiles.forEach((f) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg";
+                div.innerHTML = `
+                    <div class="flex items-center gap-3 text-left">
+                        <div class="bg-indigo-100 text-indigo-600 p-2 rounded-md"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg></div>
+                        <div><div class="font-medium text-sm">${f.name}</div><div class="text-xs text-gray-500">${f.total} Kontak</div></div>
+                    </div>
+                    <div class="flex gap-2">
+                        <!-- Tombol Share Satuan -->
+                        <button class="share-single text-blue-500 hover:bg-blue-50 p-2 rounded-md transition" title="Share"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"></path></svg></button>
+                        <!-- Tombol Download Satuan -->
+                        <button class="dl-single text-indigo-600 hover:bg-indigo-50 p-2 rounded-md transition" title="Download"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg></button>
+                    </div>`;
+                
+                const blob = new Blob([f.content], { type: "text/vcard;charset=utf-8" });
+                div.querySelector('.dl-single').addEventListener('click', () => saveAs(blob, f.name));
+                
+                // Share Individual VCF
+                div.querySelector('.share-single').addEventListener('click', async () => {
+                    const file = new File([blob], f.name, { type: 'text/vcard' });
+                    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                        try { await navigator.share({ files: [file], title: f.name }); } catch(e) {}
+                    } else { alert("Browser Anda tidak mendukung fitur Share ini. Silakan gunakan tombol Download."); }
+                });
+
+                fileList.appendChild(div);
+            });
+            document.getElementById('downloadCenter').classList.remove('hidden');
+        }
+
+        document.getElementById('downloadZipBtn').addEventListener('click', async () => {
+            saveAs(await buildZipBlob(), `${outputZipName}_Bundle.zip`);
+        });
+
+        // Share ZIP Button
+        document.getElementById('shareZipBtn').addEventListener('click', async () => {
+            const blob = await buildZipBlob();
+            const file = new File([blob], `${outputZipName}_Bundle.zip`, { type: 'application/zip' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                try { await navigator.share({ files: [file], title: 'Data VCF', text: 'Berikut adalah bundle data VCF.' }); } catch(e) {}
+            } else {
+                alert("Browser Anda tidak mendukung fitur Share Document langsung. Silakan Download file-nya.");
+            }
+        });
+
+        // --- Reset ---
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            document.getElementById('converterForm').reset();
+            document.getElementById('fileNameText').textContent = "Klik untuk upload file";
+            document.getElementById('downloadCenter').classList.add('hidden');
+            document.getElementById('previewArea').classList.add('hidden');
+            document.getElementById('statusBox').classList.add('hidden');
+            document.getElementById('detectedCountBox').classList.add('hidden');
+            generatedFiles = [];
+        });
+
+        function showStatus(msg, type) {
+            const box = document.getElementById('statusBox');
+            box.textContent = msg;
+            box.className = `mt-4 p-4 rounded-lg text-sm font-medium text-center ${type === 'error' ? 'bg-red-100 text-red-700' : type === 'success' ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`;
+        }
+    </script>
+</body>
+</html>
